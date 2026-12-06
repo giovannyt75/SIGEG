@@ -291,7 +291,7 @@ table.t{width:100%;border-collapse:collapse;font-size:14px}
 
 <script>
 (function(){
-const K='athlos-demo-v4',PASS='Demo2026!';
+const K='athlos-demo-v5',PASS='Demo2026!';
 const AX=window.AX={V:{},A:{},NAV:[],seedHooks:[],ui:{}};
 const ui=AX.ui;
 const $=s=>document.querySelector(s);
@@ -415,7 +415,7 @@ function seed(){
   posts:[{id:uid('C'),d:addDays(T,-1),to:'Todas',ch:'App y WhatsApp',txt:'El sábado es la rifa pro-uniformes en la sede Norte. Boletas en la tienda del club.',by:'Andrea Salazar'},{id:uid('C'),d:addDays(T,-3),to:'U14',ch:'App',txt:'Convocatoria Copa Halcones U14: llegar 45 minutos antes con uniforme de juego.',by:'Carlos Mejía'}],
   leads:[{id:uid('LD'),d:addDays(T,-1),name:'Martín Quintero',ch:'Instagram',int:'Inscripción U12',tel:'301 555 0144',st:'Nuevo'},{id:uid('LD'),d:addDays(T,-3),name:'Lucía Fernández',ch:'WhatsApp',int:'Clase de prueba',tel:'302 555 0177',st:'Cita agendada'},{id:uid('LD'),d:addDays(T,-8),name:'Kevin Ortiz',ch:'TikTok',int:'Postulación U16',tel:'315 555 0190',st:'Contactado'}],
   evals:[{pro:'Carlos Mejía',c:[4.6,4.8,4.4,4.1],n:18,com:['Muy claro con los chicos','A veces los horarios cambian tarde']},{pro:'Diana López',c:[4.9,4.9,4.7,4.6],n:12,com:['Paciencia enorme con los pequeños']},{pro:'Institución',c:[4.3,4.5,4.0,3.8],n:26,com:['Mejorar la comunicación de cambios de cancha','La app facilita los pagos']}],survey:false,
-  partner:{clients:[['Club Titanes Bogotá','Suite completa',139],['Academia Dribling Medellín','Deportivo completo',69],['Club Águilas Cali','Suite base',89],['Liga de Árbitros del Pacífico','Torneos por uso',96],['Escuela Saltamontes','Deportivo base',49],['Club Monterrey Hoops','Suite completa ×2',278],['Academia Puebla Basket','Administrativo completo',69]].map(([c,p,m])=>({id:uid('PC'),c,p,m,st:'Activo'})),refs:[{id:uid('PR'),c:'Club Cóndores Pereira',p:'Suite base',m:89,st:'En prueba (14 días)'}],extra:[{src:'Implementación y migración',v:420},{src:'Cartas premium',v:17.4},{src:'Torneos (1% inscripciones)',v:22}]},
+  partner:{clients:[['Club Titanes Bogotá','Suite completa',149],['Academia Dribling Medellín','Deportivo completo',79],['Club Águilas Cali','Suite base',99],['Liga de Árbitros del Pacífico','Torneos por uso',96],['Escuela Saltamontes','Deportivo base',59],['Club Monterrey Hoops','Suite completa ×2',298],['Academia Puebla Basket','Administrativo completo',69]].map(([c,p,m])=>({id:uid('PC'),c,p,m,st:'Activo'})),refs:[{id:uid('PR'),c:'Club Cóndores Pereira',p:'Suite base',m:89,st:'En prueba (14 días)'}],extra:[{src:'Implementación y migración',v:420},{src:'Cartas premium',v:17.4},{src:'Torneos (1% inscripciones)',v:22}]},
   alerts:[],audit:[],flog:[],hist:[0.74,0.81,0.84,0.79,0.86]};
  billRun(S,prevYM(YM()));
  S.invoices.forEach(iv=>{if(iv.aid==='D5'||iv.aid==='D6'){iv.st='Pendiente'}else if(iv.total>0){iv.pays=[{d:addDays(T,-20),v:iv.total,m:['PSE','Nequi','Efectivo','Transferencia'][iv.aid.length%4],ref:'TX'+(88120+Number(iv.aid.slice(1)))}];iv.st='Pagada'}});
@@ -851,7 +851,7 @@ Object.assign(A,{
  answer:id=>{const p=S.pqrs.find(x=>x.id===id);form({title:'Responder '+id,ok:'Respondida',fields:[{id:'r',label:'Respuesta',type:'textarea',req:1}],onSubmit:v=>{p.resp=v.r;p.st='Respondida';alertTo(p.by,'Respuesta a tu PQRS '+id)}})},
  pubForm:k=>{const L=LINKS.find(x=>x[0]===k);form({title:L[1],intro:'Vista del formulario público, como lo ve quien llega desde redes.',submit:'Enviar',ok:'Recibido · aparece en prospectos',fields:[{id:'n',label:'Nombre',req:1},{id:'t',label:'Teléfono',req:1},{id:'ch',label:'¿Cómo nos conociste?',type:'select',options:['Instagram','TikTok','Facebook','WhatsApp']},{id:'ok',label:'Acepto la política de datos',type:'check',req:1}],onSubmit:v=>{S.leads.push({id:uid('LD'),d:today(),name:v.n,ch:v.ch,int:L[1],tel:v.t,st:k==='cita'?'Cita agendada':'Nuevo'})}})},
  leadConv:id=>{const l=S.leads.find(x=>x.id===id);newAthlete({name:l.name,tel:l.tel,lead:id})},
- newRef:()=>form({title:'Registrar referido',ok:'Registrado',fields:[{id:'c',label:'Club',req:1},{id:'p',label:'Plan',type:'select',options:[['49','Deportivo base'],['89','Suite base'],['139','Suite completa'],['99','Torneos suscripción']]}],onSubmit:v=>{S.partner.refs.push({id:uid('PR'),c:v.c,p:{49:'Deportivo base',89:'Suite base',139:'Suite completa',99:'Torneos suscripción'}[v.p],m:+v.p,st:'En prueba (14 días)'})}}),
+ newRef:()=>form({title:'Registrar referido',ok:'Registrado',fields:[{id:'c',label:'Club',req:1},{id:'p',label:'Plan',type:'select',options:[['59','Deportivo base'],['99','Suite base'],['149','Suite completa'],['99','Torneos suscripción']]}],onSubmit:v=>{S.partner.refs.push({id:uid('PR'),c:v.c,p:{49:'Deportivo base',89:'Suite base',139:'Suite completa',99:'Torneos suscripción'}[v.p],m:+v.p,st:'En prueba (14 días)'})}}),
  refWin:id=>{const P=S.partner,r=P.refs.find(x=>x.id===id);P.refs=P.refs.filter(x=>x.id!==id);P.clients.push({...r,st:'Activo'});save();render();toast('¡Cliente ganado!')},
  reset:()=>openModal('Restablecer demo','<p>Se borran tus registros y se cargan los datos de ejemplo.</p>','<button class="btn" data-act="close">Cancelar</button><button class="btn pri" data-act="doReset">Restablecer</button>'),
  doReset:()=>{S=seed();AX.seedHooks.forEach(h=>{try{h(S)}catch(e){console.error(e)}});save();closeModal();log('Restableció la demo');render(true);toast('Demo restablecida')}
