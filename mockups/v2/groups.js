@@ -207,16 +207,9 @@ AX.A.g_save=()=>{const w=AX.ui.g_w;if(!w)return;const u=AX.user()||{name:'—'};
  AX.ui.g_w=null;AX.save();AX.go('gacts');AX.toast('Actividad guardada · +'+XP+' XP para '+pres(g)+' asistentes');
 };
 
-/* ---------- en la ficha del deportista ---------- */
-function athleteCard(aid,role){
- const r=role||AX.role(),L=(S().gacts||[]).filter(g=>g.att&&g.att[aid]).sort((a,b)=>b.d.localeCompare(a.d));
- if(!L.length)return '';
- const p=L.filter(g=>g.att[aid]==='P').length;
- return `<div class="card c-b" style="margin-top:14px"><div class="ch"><h3>${ic('users')} Actividades grupales</h3>${AX.badge(p+'/'+L.length+' asistidas','lime')}</div><div class="list">${L.slice(0,6).map(g=>{const note=g.notes&&g.notes[aid];
-  return `<div class="li"><span><b>${esc(g.title)}</b> <small class="mut">${esc(g.area)} · ${esc(AX.fDate(g.d))}</small>${note?(canPriv(g,r)?`<br><small>${ic('lock')} ${esc(note)}</small>`:'<br><span class="locked">Nota individual reservada</span>'):''}</span>${AX.badge(ST[g.att[aid]],g.att[aid]==='P'?'ok':g.att[aid]==='E'?'warn':'bad')}</div>`}).join('')}</div></div>`;
-}
-const baseWell=AX.wellSection;
-if(baseWell)AX.wellSection=(aid,role,email)=>baseWell(aid,role,email)+athleteCard(aid,role);
-
+/* ---------- en la línea de tiempo de bienestar de la ficha ---------- */
+AX.gactItems=(aid,role)=>{const r=role||AX.role();return (S().gacts||[]).filter(g=>g.att&&g.att[aid]).map(g=>{const st=g.att[aid],note=g.notes&&g.notes[aid];
+ const body=`<div class="fm-fields"><div class="fm-row"><span>Asistencia</span><b>${AX.badge(ST[st],st==='P'?'ok':st==='E'?'warn':'bad')}</b></div><div class="fm-row"><span>Grupo</span><b>${esc(grpLabel(g.grp))} · ${pres(g)}/${Object.keys(g.att).length} presentes</b></div>${(g.topics||[]).length?`<div class="fm-row"><span>Temas</span><b>${esc(g.topics.join(' · '))}</b></div>`:''}${(g.tasks||[]).length?`<div class="fm-row"><span>Compromiso</span><b>${esc(g.tasks[0])}</b></div>`:''}</div>${note?(canPriv(g,r)?`<div class="fm-row"><span>${ic('lock')} Nota individual <span class="sens">Sensible</span></span><b>${esc(note)}</b></div>`:'<span class="locked">Nota individual reservada al profesional</span>'):''}`;
+ return {id:g.id,d:g.d,t:g.h||'',area:g.area,title:g.title,by:g.by,sum:`<span>${esc(g.type)}</span><span>${AX.badge(ST[st],st==='P'?'ok':st==='E'?'warn':'bad')}</span>`,body}})};
 AX.NAV.push({view:'gacts',label:'Actividades grupales',icon:'users',group:'Bienestar',roles:['super','dir','coord','coach','psy','nut','fis','pf']});
 })();

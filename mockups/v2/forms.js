@@ -266,21 +266,72 @@ function wellSection(aid,role,email){
  const explicit=role!=null,r=role||AX.role(),S=AX.S;
  const isSup=r==='super';
  if(isSup){AX.ui.fm_logged=AX.ui.fm_logged||{};if(!AX.ui.fm_logged[aid]){AX.ui.fm_logged[aid]=1;const a=AX.ath(aid);AX.log('Acceso de pruebas (superadmin) a bienestar de '+(a?a.name:aid))}}
+ const accOf=fid=>explicit?fmtAccess(fid,r,email):fmtAccess(fid);
+ const own=!explicit||r===AX.role();
+ /* 1. Reunir todas las interacciones visibles para este rol */
+ const items=[];let reserved=0;
+ (S.subs||[]).filter(s=>s.aid===aid).forEach(s=>{const f=fmt(s.fid);if(!f)return;const acc=accOf(s.fid);if(acc==='none'){reserved++;return}
+  items.push({kind:'sub',id:s.id,d:s.d,t:s.t||'',area:f.area,title:f.name,by:s.by,src:s.src,acc,sum:tlSummary(f,s,acc),body:fieldRows(f,s,acc),fid:f.id})});
+ if(AX.gactItems)AX.gactItems(aid,r).forEach(g=>items.push(Object.assign({kind:'gact'},g)));
+ (S.wAlerts||[]).filter(a=>a.aid===aid).forEach(a=>{const txt=canSeeAlert(a,r);if(!txt)return;items.push({kind:'alert',id:a.id,d:a.d,t:'',area:a.area,title:'Alerta '+a.lvl.toLowerCase(),by:a.acc?'Atendida por '+a.acc.by:'Sin atender',sum:txt,lvl:a.lvl,acc:a.acc,body:''})});
  const areas=[...new Set(AREAS.concat((S.formats||[]).map(f=>f.area)))];
- const cards=areas.map(area=>{
-  const fs=(S.formats||[]).filter(f=>f.area===area);if(!fs.length)return '';
-  const items=fs.map(f=>{
-   const acc=explicit?fmtAccess(f.id,r,email):fmtAccess(f.id);
-   if(acc==='none')return `<div class="li"><span>${esc(f.name)}</span><span class="locked">Sin acceso a este formato</span></div>`;
-   const sub=latestSub(aid,f.id),n=(S.subs||[]).filter(s=>s.aid===aid&&s.fid===f.id).length;
-   const fillBtn=acc==='fill'&&!explicit||acc==='fill'&&explicit&&r===AX.role()?`<button class="btn sm pri" data-act="fm_assist" data-id="${esc(aid)}|${esc(f.id)}">${ic('mic')} Llenar con asistente IA</button>`:'';
-   return `<div class="fm-item"><div class="fm-ih"><span><b>${esc(f.name)}</b> ${acc==='rc'?AX.badge('Resumen','blue'):acc==='view'?AX.badge('Lectura'):''}</span><span class="acts">${n>1?`<button class="btn sm ghost" data-act="fm_hist" data-id="${esc(aid)}|${esc(f.id)}|${esc(r)}">Historial (${n})</button>`:''}${fillBtn}</span></div>
-   ${sub?`<div class="note">${esc(AX.fDate(sub.d))} · ${esc(sub.by)}${sub.src==='ia'?' · '+AX.badge('Asistente IA','pri'):''}</div>${fieldRows(f,sub,acc)}`:'<div class="note">Sin registros.</div>'}</div>`}).join('');
-  return `<div class="card ${AREA_COLOR[area]||'c-b'}"><div class="fm-ih"><h3>${esc(area)}</h3>${AX.badge(fs.length+' formatos')}</div>${items}</div>`}).join('');
- const al=(S.wAlerts||[]).filter(a=>a.aid===aid&&!a.acc);
- const alHtml=al.length?`<div class="card c-r"><h3>Alertas de bienestar</h3><div class="list">${al.map(a=>{const txt=canSeeAlert(a,r);return txt?`<div class="li"><span>${AX.badge(a.lvl,a.lvl==='Crítica'||a.lvl==='Alta'?'bad':'warn')} ${esc(txt)}</span><small class="mut">${esc(AX.fDate(a.d))}</small></div>`:''}).join('')||'<p class="note">Hay alertas reservadas a los profesionales.</p>'}</div></div>`:'';
- return `${isSup?'<div class="sim">Acceso de pruebas de superadministrador: ves todos los campos sensibles y cada consulta queda en auditoría.</div>':''}${alHtml}<div class="g2">${cards}</div>`;
+ const fa=AX.ui.fm_tl||'';
+ const L=items.filter(i=>!fa||i.area===fa).sort((a,b)=>(b.d+b.t).localeCompare(a.d+a.t));
+ /* 2. Cabecera: filtros por área y nuevo registro */
+ const cnt=a=>items.filter(i=>i.area===a&&i.kind!=='alert').length;
+ const chips=`<div class="tl-f"><button class="chip${!fa?' on':''}" data-act="fm_tlf" data-id="">Todo · ${items.filter(i=>i.kind!=='alert').length}</button>${areas.filter(a=>cnt(a)).map(a=>`<button class="chip${fa===a?' on':''}" data-act="fm_tlf" data-id="${esc(a)}"><i class="tl-dot" style="background:${AREA_HEX[a]||'var(--b)'}"></i>${esc(a)} · ${cnt(a)}</button>`).join('')}</div>`;
+ const fillable=own?(S.formats||[]).filter(f=>accOf(f.id)==='fill'):[];
+ const newBar=fillable.length?`<details class="tl-new"><summary class="btn pri">${ic('mic')} Nuevo registro con asistente IA</summary><div class="tl-newl">${fillable.map(f=>`<button class="chip" data-act="fm_assist" data-id="${esc(aid)}|${esc(f.id)}"><i class="tl-dot" style="background:${AREA_HEX[f.area]||'var(--b)'}"></i>${esc(f.name)}</button>`).join('')}</div></details>`:'';
+ /* 3. Línea de tiempo agrupada por mes */
+ let month='',html='';const lim=AX.ui.fm_tlN||12;
+ L.slice(0,lim).forEach(i=>{const m=i.d.slice(0,7);if(m!==month){month=m;html+=`<div class="tl-m">${esc(MONTHS[+m.slice(5,7)-1])} ${esc(m.slice(0,4))}</div>`}
+  const col=i.kind==='alert'?(i.lvl==='Crítica'||i.lvl==='Alta'?'var(--r)':'#f5b324'):AREA_HEX[i.area]||'var(--b)';
+  const tag=i.kind==='gact'?AX.badge('Grupal','blue'):i.kind==='alert'?AX.badge(i.acc?'Atendida':'Pendiente',i.acc?'lime':'warn'):i.src==='ia'?AX.badge('IA','pri'):'';
+  const acts=i.kind==='sub'?`<div class="acts">${own?`<button class="btn sm" data-act="fm_view" data-id="${esc(i.id)}">${ic('eye')} Ver en ventana</button>`:''}${own&&i.acc==='fill'?`<button class="btn sm ghost" data-act="fm_assist" data-id="${esc(aid)}|${esc(i.fid)}">Nuevo seguimiento</button>`:''}</div>`:i.kind==='gact'&&own?`<div class="acts"><button class="btn sm" data-act="g_view" data-id="${esc(i.id)}">${ic('eye')} Ver actividad completa</button></div>`:'';
+  const inner=`<div class="tl-d"><b>${esc(i.d.slice(8,10))}</b><small>${esc(MONTHS[+i.d.slice(5,7)-1].slice(0,3))}</small></div><span class="tl-n" style="--c:${col}"></span><div class="tl-c"><div class="tl-h"><b>${esc(i.title)}</b>${tag}${i.acc==='rc'?AX.badge('Resumen','blue'):''}</div><small class="mut">${esc(i.area)}${i.t?' · '+esc(i.t):''}${i.by?' · '+esc(i.by):''}</small>${i.sum?`<div class="tl-s">${i.sum}</div>`:''}</div>`;
+  html+=i.body||acts?`<details class="tl-it"><summary>${inner}<span class="tl-x">${ic('chevron')||'›'}</span></summary><div class="tl-b">${i.body||''}${acts}</div></details>`:`<div class="tl-it tl-flat"><div class="tl-sum">${inner}</div></div>`});
+ const empty=`<div class="empty">${fa?'Sin registros de '+esc(fa)+' para este rol.':'Aún no hay registros de bienestar visibles para este rol.'}</div>`;
+ return `${isSup?'<div class="sim">Acceso de pruebas de superadministrador: ves todos los campos sensibles y cada consulta queda en auditoría.</div>':''}
+ <div class="tl-top"><div><h3 style="margin:0">Historial de bienestar</h3><small class="mut">Del más reciente al más antiguo. Toca una interacción para ver su contenido.</small></div>${newBar}</div>${chips}
+ <div class="tl">${L.length?html:empty}</div>${L.length>lim?`<div class="acts" style="justify-content:center"><button class="btn" data-act="fm_tlmore">Ver anteriores (${L.length-lim} más)</button></div>`:''}${reserved?`<p class="note">${ic('lock')} ${reserved} registro(s) de áreas reservadas no se muestran para este rol.</p>`:''}`;
 }
+const AREA_HEX={'Psicología':'var(--b)','Nutrición':'var(--l)','Fisioterapia':'var(--r)','Preparación física':'var(--o)'};
+/* Resumen de una línea: primero lo que forma el resumen (rc); si no, la primera opción o escala visible */
+function tlSummary(f,s,acc){
+ const vis=f.fields.filter(x=>fieldVisible(x,acc)&&s.v[x.k]!=null&&s.v[x.k]!=='');
+ const pick=vis.filter(x=>x.rc&&x.t!=='textarea').concat(vis.filter(x=>!x.rc&&(x.t==='select'||x.t==='scale'||x.t==='calc'))).slice(0,2);
+ const txt=pick.map(x=>`<span>${esc(x.l)}: <b>${showVal(x,s.v[x.k])}</b></span>`).join('');
+ const hidden=f.fields.filter(x=>!fieldVisible(x,acc)).length;
+ return txt+(hidden&&!txt?`<span class="mut">${ic('lock')} Contenido reservado al profesional</span>`:'');
+}
+AX.A.fm_tlf=k=>{AX.ui.fm_tl=k;AX.ui.fm_tlN=12;AX.render()};
+AX.A.fm_tlmore=()=>{AX.ui.fm_tlN=(AX.ui.fm_tlN||12)+12;AX.render()};
+const TL_CSS=`
+.tl-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.tl-new{position:relative}.tl-new>summary{list-style:none}.tl-new>summary::-webkit-details-marker{display:none}
+.tl-newl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-width:560px}
+.tl-f{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.tl-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.tl{position:relative;display:grid;gap:8px;padding-left:0}
+.tl:before{content:"";position:absolute;left:61px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--line),var(--line))}
+.tl-m{margin:12px 0 2px 84px;font-family:var(--fd);font-size:20px;letter-spacing:.04em;color:var(--mut);text-transform:uppercase}
+.tl-it{position:relative}
+.tl-it>summary,.tl-sum{list-style:none;display:grid;grid-template-columns:44px 34px minmax(0,1fr) 20px;align-items:start;gap:0;cursor:pointer;padding:10px 10px 10px 0;border-radius:14px;transition:background .15s}
+.tl-flat .tl-sum{cursor:default;grid-template-columns:44px 34px minmax(0,1fr)}
+.tl-it>summary::-webkit-details-marker{display:none}
+.tl-it>summary:hover{background:var(--s2)}
+.tl-it[open]>summary{background:var(--s2)}
+.tl-d{display:grid;justify-items:center;line-height:1}.tl-d b{font-family:var(--fd);font-size:26px;font-weight:400}.tl-d small{font-size:11px;color:var(--mut);text-transform:uppercase}
+.tl-n{width:16px;height:16px;border-radius:50%;background:var(--c);margin:8px auto 0;box-shadow:0 0 0 4px var(--bg),0 0 14px var(--c);position:relative;z-index:1}
+.tl-c{display:grid;gap:3px;min-width:0}
+.tl-h{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tl-s{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut)}.tl-s b{color:var(--ink);font-weight:600}
+.tl-x{color:var(--mut);transition:transform .2s;margin-top:6px;font-size:18px;line-height:1}
+.tl-it[open] .tl-x{transform:rotate(90deg)}
+.tl-b{margin:6px 0 6px 78px;padding:12px;border:1px solid var(--line);border-left:3px solid var(--o);border-radius:12px;background:var(--s1);display:grid;gap:8px;animation:pop .2s ease-out}
+@media(max-width:560px){.tl:before{left:47px}.tl-it>summary,.tl-sum{grid-template-columns:36px 24px minmax(0,1fr) 16px}.tl-m{margin-left:66px}.tl-b{margin-left:0}.tl-d b{font-size:22px}}
+`;
+(function(){const s=document.createElement('style');s.textContent=TL_CSS;document.head.appendChild(s)})();
 AX.wellSection=wellSection;
 
 function canSeeAlert(a,r){
@@ -302,7 +353,7 @@ AX.wellAlerts=aid=>(AX.S.wAlerts||[]).filter(a=>(!aid||a.aid===aid)&&!a.acc).map
 .fm-item{display:grid;gap:6px;padding:10px 0;border-bottom:1px dashed var(--line)}
 .fm-item:last-child{border-bottom:0}
 .fm-ih{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-.fm-chat{height:min(46vh,420px);min-height:220px}
+.fm-chat{height:min(34vh,330px);min-height:180px}
 .fm-prog{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mut)}
 .fm-prog .track{flex:1}
 .fm-wave{display:inline-flex;gap:3px;align-items:center;height:22px;padding:0 6px}
@@ -337,6 +388,202 @@ AX.wellAlerts=aid=>(AX.S.wAlerts||[]).filter(a=>(!aid||a.aid===aid)&&!a.acc).map
 .fm-wbars div{display:grid;gap:4px;justify-items:center;font-size:11px;color:var(--mut);height:100%;align-content:end}
 .fm-wbars i{width:100%;max-width:34px;border-radius:6px 6px 2px 2px;background:var(--s2);display:block}
 `;document.head.appendChild(st)})();
+
+/* ---------------- Ayudas de captura: preguntas naturales, controles dinámicos y sugerencias por especialidad ---------------- */
+const A5=(a,b,c,d,e)=>[a,b,c,d,e];
+const PAIN={0:'Sin dolor',1:'Muy leve',2:'Leve',3:'Leve',4:'Moderado',5:'Moderado',6:'Moderado',7:'Intenso',8:'Intenso',9:'Muy intenso',10:'El peor dolor'};
+const CR10={0:'Reposo',1:'Muy, muy fácil',2:'Fácil',3:'Moderado',4:'Algo duro',5:'Duro',6:'Duro',7:'Muy duro',8:'Muy duro',9:'Casi máximo',10:'Máximo'};
+const CSAI=['Nada','Algo','Bastante','Mucho'];
+const URINE=['#F7F4D9','#F3EEAE','#ECE27F','#E3CF55','#D7B936','#C69C24','#B2801B','#946316'];
+const META={
+ 'P1.motivo':{q:n=>`¿Por qué llega ${n} a consulta?`,sug:['Ansiedad antes de los partidos','Bloqueo en tiros libres o jugadas decisivas','Dificultad para concentrarse','Desmotivación con el deporte','Conflictos con compañeros o entrenador','Bajo rendimiento en competencia','Remitido por el entrenador','Solicitud de la familia','Valoración de ingreso']},
+ 'P1.antecedentes':{q:n=>`¿Qué antecedentes personales o familiares de ${n} son relevantes?`,sug:['Sin antecedentes relevantes','Separación de los padres','Duelo reciente','Cambio de colegio o ciudad','Acoso escolar','Diagnóstico de TDAH','Ansiedad o depresión diagnosticada','Atención psicológica previa','Lesión deportiva importante','Antecedentes familiares de salud mental']},
+ 'P1.contexto':{q:n=>`¿Cómo es el contexto escolar y familiar de ${n}?`,sug:['Buen rendimiento escolar','Bajo rendimiento escolar','Vive con ambos padres','Vive con un solo acudiente','Red de apoyo fuerte','Alta presión familiar por el deporte','Poco tiempo libre por estudio y deporte','Buena relación con el grupo']},
+ 'P1.motivacion':{q:n=>`¿Qué tan motivado(a) ves a ${n} con el baloncesto?`,an:A5('Nada','Poco','Normal','Motivado','Muy motivado')},
+ 'P1.autoconfianza':{q:n=>`¿Cómo está la confianza de ${n} en sí mismo(a)?`,an:A5('Muy baja','Baja','Media','Alta','Muy alta')},
+ 'P1.error':{q:n=>`Cuando ${n} se equivoca, ¿cómo reacciona?`,desc:{'Adaptativo':'Aprende y sigue jugando','Evitativo':'Deja de pedir el balón o de tirar','Reactivo':'Se enoja, discute o se frustra'}},
+ 'P1.riesgo':{q:n=>`¿Identificas factores de riesgo en ${n} (autolesión, consumo, violencia)?`,desc:{'Sí':'Se activa el protocolo y se alerta al profesional responsable'}},
+ 'P1.impresion':{q:()=>'¿Cuál es tu impresión profesional?',sug:['Recursos de afrontamiento adecuados','Baja tolerancia a la frustración','Alta autoexigencia','Ansiedad competitiva moderada','Buen soporte familiar','Requiere seguimiento quincenal']},
+ 'P1.estado':{ord:1,q:n=>`¿En qué estado queda ${n}?`,desc:{'Apto':'Puede entrenar y competir sin restricciones','Apto con seguimiento':'Entrena normal y sigue en sesiones','En intervención':'Plan de intervención activo'}},
+ 'P1.recos':{q:()=>'¿Qué le recomiendas al entrenador?',sug:['Reforzar el esfuerzo, no solo el resultado','Dar instrucciones cortas y concretas','Corregir en privado, felicitar en público','Permitir su rutina de respiración antes del tiro libre','Darle un rol de liderazgo en el grupo','Avisar a psicología si nota cambios de ánimo']},
+ 'P2.nsesion':{q:()=>'¿Qué número de sesión es?',next:1},
+ 'P2.temas':{q:()=>'¿Qué temas trabajaron en la sesión?',sug:['Manejo de la ansiedad','Rutina antes de competir','Diálogo interno','Manejo del error','Relación con el entrenador','Metas de la temporada','Concentración','Presión de la familia']},
+ 'P2.tecnica':{q:()=>'¿Qué técnica usaron principalmente?'},
+ 'P2.avance':{q:n=>`¿Cuánto avanzó ${n} en esta sesión?`,an:A5('Sin avance','Poco','Algo','Bueno','Excelente')},
+ 'P2.tareas':{q:()=>'¿Qué tarea le dejas para la casa?',sug:['Respiración 4-4-6 cada noche','Diario de emociones después de cada partido','Visualización de 5 minutos antes de dormir','Escribir 3 metas de la semana','Rutina antes de cada tiro libre']},
+ 'P2.proxima':{q:()=>'¿Cuándo es la próxima cita?'},
+ 'P2.asistio':{q:n=>`¿${n} asistió a la sesión?`},
+ 'P2.pautas':{q:()=>'¿Qué pautas le das al entrenador?',sug:['Recordarle su rutina antes de los tiros libres','Evitar correcciones en público','Reforzar el esfuerzo','Sin cambios en el manejo','Darle minutos en partidos cerrados']},
+ 'P3.animo':{an:A5('Muy bajo','Bajo','Normal','Bueno','Muy bueno')},
+ 'N1.peso':{q:n=>`¿Cuánto pesa ${n} hoy?`,smin:20,smax:100,step:0.1,last:1},
+ 'N1.talla':{q:n=>`¿Cuánto mide ${n}?`,smin:110,smax:210,step:0.5,last:1},
+ 'N1.ptri':{q:()=>'¿Cuánto mide el pliegue tricipital?',smin:3,smax:40,step:0.5,last:1},
+ 'N1.psub':{q:()=>'¿Cuánto mide el pliegue subescapular?',smin:3,smax:40,step:0.5,last:1},
+ 'N1.cintura':{q:()=>'¿Cuál es el perímetro de cintura?',smin:40,smax:120,step:0.5,last:1},
+ 'N1.madur':{ord:1,q:n=>`¿En qué momento de la maduración está ${n}?`,desc:{'Pre-PHV':'Antes del estirón de crecimiento','Peri-PHV':'En pleno estirón: cuidar la carga y los saltos','Post-PHV':'Ya pasó el estirón'}},
+ 'N1.alergias':{q:n=>`¿${n} tiene patologías o alergias?`,sug:['Ninguna conocida','Intolerancia a la lactosa','Celiaquía (gluten)','Alergia al maní o frutos secos','Alergia a mariscos','Alergia al huevo','Asma','Anemia','Diabetes tipo 1']},
+ 'N1.tca':{ord:1,q:()=>'¿Qué arrojó el cribado de conductas alimentarias?',desc:{'Sin riesgo':'Sin señales de alarma','Riesgo bajo':'Vigilar en próximos controles','Riesgo: remitir':'Remitir y alertar al profesional responsable'}},
+ 'N1.estado':{ord:1,q:n=>`En general, ¿cómo está la nutrición de ${n}?`},
+ 'N2.alimentos':{q:n=>`¿Qué comió ${n} ayer? Cuéntalo por comidas.`,sug:['Desayuno: arepa con huevo y chocolate','Desayuno: pan con queso y jugo','Media mañana: fruta','Almuerzo: arroz, pollo, ensalada y jugo','Algo: pan o galletas','Cena: pasta con carne','Bebidas azucaradas o gaseosa','Comida rápida']},
+ 'N2.kcal':{smin:800,smax:5000,step:50},'N2.cho':{smin:50,smax:700,step:5},'N2.pro':{smin:20,smax:250,step:1},'N2.gra':{smin:10,smax:200,step:1},
+ 'N2.agua':{q:()=>'¿Cuánta agua tomó en el día?',smin:0,smax:4000,step:100,quick:[500,1000,1500,2000,2500]},
+ 'N2.pre':{q:n=>`¿${n} comió algo antes de entrenar?`},
+ 'N3.pre':{q:()=>'¿Cuánto pesaba antes de la sesión?',smin:20,smax:100,step:0.1,last:'peso'},
+ 'N3.post':{q:()=>'¿Y cuánto pesó al terminar?',smin:20,smax:100,step:0.1,from:'pre'},
+ 'N3.dur':{q:()=>'¿Cuántos minutos duró la sesión?',smin:15,smax:180,step:5,quick:[60,75,90,120]},
+ 'N3.liq':{q:()=>'¿Cuánto líquido tomó durante la sesión?',smin:0,smax:3000,step:50,quick:[250,500,750,1000]},
+ 'N3.orina':{q:()=>'¿De qué color estaba la orina? Toca el color más parecido.',sw:URINE,an:{1:'Bien hidratado',2:'Bien hidratado',3:'Bien hidratado',4:'Deshidratación leve',5:'Deshidratación leve',6:'Deshidratado',7:'Deshidratado',8:'Muy deshidratado'},pol:'lo'},
+ 'N4.peso':{q:n=>`¿Cuánto pesa ${n} hoy?`,smin:20,smax:100,step:0.1,last:1},
+ 'N4.intencional':{q:()=>'¿El cambio de peso era buscado?'},
+ 'N4.adherencia':{q:n=>`¿Qué tanto ha cumplido ${n} el plan de alimentación?`,an:A5('Nada','Poco','A medias','Casi todo','Todo')},
+ 'N4.ajustes':{q:()=>'¿Qué ajustes le haces al plan?',sug:['Mantener el plan actual','Aumentar carbohidratos antes de entrenar','Agregar merienda después de entrenar','Reducir bebidas azucaradas','Plan de hidratación para partidos','Remitir a medicina']},
+ 'F1.antecedentes':{q:n=>`¿Qué lesiones ha tenido ${n}?`,sug:['Sin lesiones previas','Esguince de tobillo','Dolor de rodilla (Osgood-Schlatter)','Dolor de talón (Sever)','Lesión de dedos de la mano','Dolor lumbar','Fractura previa','Cirugía previa']},
+ 'F1.romt':{q:()=>'¿Cuántos grados de dorsiflexión de tobillo tiene (test de lunge)?',smin:10,smax:60,step:1,last:1},
+ 'F1.romc':{q:()=>'¿Cuántos grados de rango de cadera midió?',smin:10,smax:140,step:1,last:1},
+ 'F1.fms':{q:n=>`¿Cuál fue el puntaje total de ${n} en el FMS?`,zones:[[0,14,'Mayor riesgo de lesión','lo'],[15,17,'Aceptable','mid'],[18,21,'Óptimo','hi']]},
+ 'F1.ybal':{q:()=>'¿Cuánta asimetría hubo entre piernas en el Y-Balance?',smin:0,smax:20,step:0.5},
+ 'F1.cmj':{q:()=>'¿Cuántos centímetros saltó en el CMJ?',smin:10,smax:60,step:0.5,last:1},
+ 'F1.dolor':{q:n=>`¿${n} tiene dolor hoy? Del 0 al 10, ¿cuánto?`,an:PAIN,pol:'lo'},
+ 'F1.hallazgos':{q:()=>'¿Qué encontraste en la valoración?',sug:['Sin hallazgos relevantes','Dorsiflexión de tobillo limitada','Valgo dinámico de rodilla','Déficit de control del core','Asimetría entre piernas','Acortamiento de isquiotibiales','Déficit de control en aterrizaje']},
+ 'F1.aptitud':{ord:1,q:n=>`¿${n} puede entrenar?`,desc:{'Apto':'Entrena sin restricciones','Restringido':'Entrena con las restricciones indicadas','No apto':'No entrena hasta nueva valoración'},pol:'lo'},
+ 'F1.restr':{q:()=>'¿Tiene alguna restricción?',sug:['Ninguna','Sin saltos','Sin contacto','Solo trabajo técnico','Vendaje funcional','Reducir volumen al 50 %','Propiocepción preventiva']},
+ 'F2.mec':{q:()=>'¿Cómo se lesionó?',desc:{'Contacto':'Choque con otro jugador u objeto','No contacto':'Al caer, girar o frenar','Sobreuso':'Molestia que fue apareciendo'}},
+ 'F2.region':{q:()=>'¿En qué parte del cuerpo?'},
+ 'F2.grav':{ord:1,q:()=>'¿Qué tan grave es? (por días estimados sin jugar)'},
+ 'F2.dolor':{q:()=>'¿Cuánto dolor tiene del 0 al 10?',an:PAIN,pol:'lo'},
+ 'F2.dx':{q:()=>'¿Cuál es el diagnóstico?',sug:['Esguince lateral de tobillo grado I','Esguince de tobillo grado II','Contusión de cuádriceps','Tendinopatía rotuliana','Luxación de dedo','Distensión de isquiotibiales','Dolor lumbar mecánico']},
+ 'F2.remision':{q:()=>'¿Lo remites a medicina?'},
+ 'F2.retorno':{q:()=>'¿Para cuándo estimas el regreso?'},
+ 'F2.rtp':{ord:1,q:n=>`¿En qué fase del regreso al juego está ${n}?`,desc:{'Fase 1':'Control del dolor y movilidad','Fase 2':'Fuerza y control motor','Fase 3':'Carrera y trabajo específico sin contacto','Fase 4':'Entrenamiento completo con contacto','Fase 5':'Competencia'}},
+ 'F2.restr':{q:()=>'¿Qué restricciones tiene mientras tanto?',sug:['Sin saltos','Sin carrera','Sin contacto','Solo tren superior','Vendaje funcional','Hielo después de entrenar']},
+ 'PF1.tipo':{q:()=>'¿Qué tipo de sesión fue?'},
+ 'PF1.dur':{q:()=>'¿Cuántos minutos duró?',smin:15,smax:180,step:5,quick:[60,75,90,120]},
+ 'PF1.rpe':{q:n=>`¿Qué tan dura fue la sesión para ${n}? (escala de esfuerzo de 0 a 10)`,an:CR10,pol:'lo'},
+ 'PF2.sueno':{q:()=>'¿Cuántas horas dormiste anoche?',smin:3,smax:12,step:0.5,ref:'Recomendado: 9 a 12 h hasta los 12 años; 8 a 10 h de 13 a 18 años'},
+ 'PF2.calidad':{q:()=>'¿Cómo dormiste?',an:A5('Muy mal','Mal','Normal','Bien','Excelente')},
+ 'PF2.fatiga':{q:()=>'¿Qué tan cansado te sientes?',an:A5('Agotado','Cansado','Normal','Fresco','Muy fresco')},
+ 'PF2.dolor':{q:()=>'¿Te duelen los músculos?',an:A5('Mucho dolor','Dolor','Algo','Poco','Nada')},
+ 'PF2.estres':{q:()=>'¿Qué tan estresado estás?',an:A5('Muy estresado','Estresado','Normal','Tranquilo','Muy tranquilo')},
+ 'PF2.animo':{q:()=>'¿Cómo está tu ánimo?',an:A5('Muy bajo','Bajo','Normal','Bueno','Excelente')}
+};
+['cog1','cog2','cog3','som1','som2','som3'].forEach(k=>META['P3.'+k]={an:CSAI,pol:'lo'});
+['conf1','conf2','conf3'].forEach(k=>META['P3.'+k]={an:CSAI});
+/* Lo definido en el propio formato (generador) manda sobre la base */
+function meta(f,x){const m=Object.assign({},META[f.id+'.'+x.k]||{});if(x.an&&x.an.length)m.an=x.an;if(x.sug&&x.sug.length)m.sug=x.sug;if(x.ord)m.ord=1;if(x.q)m.q=x.q;return m}
+const fname=aid=>{const a=AX.ath(aid);return a?a.name.split(' ')[0]:'el deportista'};
+function anLabel(m,x,v){if(!m.an||v==null)return '';if(Array.isArray(m.an))return m.an[v-(x.min||0)]||'';return m.an[v]||''}
+function lastVal(aid,f,x,m){
+ const key=typeof m.last==='string'?m.last:x.k;
+ const L=(AX.S.subs||[]).filter(s=>s.aid===aid&&s.v&&s.v[key]!=null).filter(s=>{const g=fmt(s.fid);const y=g&&g.fields.find(z=>z.k===key);return y&&(y.unit||'')===(x.unit||'')}).sort((a,b)=>(b.d+(b.t||'')).localeCompare(a.d+(a.t||'')));
+ return L[0]?{v:L[0].v[key],d:L[0].d}:null}
+/* Pregunta en lenguaje natural + cómo responder */
+function question(f,x,aid){
+ const m=meta(f,x),n=fname(aid);
+ let q=m.q?(typeof m.q==='function'?m.q(n):m.q):x.t==='scale'?`¿En qué nivel está «${x.l.toLowerCase()}»?`:x.t==='number'?`¿Cuál es el valor de «${x.l.toLowerCase()}»?`:x.t==='date'?`¿${x.l}?`:x.t==='select'?`¿${x.l}?`:`Cuéntame: ${x.l.toLowerCase()}.`;
+ let how='';
+ if(x.t==='scale'){const lo=anLabel(m,x,x.min),hi=anLabel(m,x,x.max);how=m.sw?'Toca el color.':`Toca un valor de ${x.min}${lo?' ('+lo.toLowerCase()+')':''} a ${x.max}${hi?' ('+hi.toLowerCase()+')':''}.`}
+ if(x.t==='number')how=`Usa la barra o escribe el número${x.unit?' en '+x.unit:''}.`;
+ if(x.t==='select')how=m.ord?'Toca el punto de la barra que corresponda.':'Toca una opción.';
+ if(x.t==='date')how='Toca una fecha rápida o dime, por ejemplo, «en 14 días».';
+ if((x.t==='textarea'||x.t==='text')&&m.sug)how=`Te propongo lo más frecuente en ${f.area.toLowerCase()}: toca lo que aplique y luego «Usar», o dicta con tus palabras.`;
+ else if(x.t==='textarea'||x.t==='text')how='Escribe o dicta con tus palabras.';
+ return {q,how};
+}
+const hue=(m,x,v)=>{const t=(v-(x.min||0))/(((x.max||1)-(x.min||0))||1),g=m.pol==='lo'?1-t:t;return `hsl(${Math.round(8+g*82)} 92% 56%)`};
+/* Control dinámico de un campo. mode: 'chat' (responde al tocar) | 'form' (guarda en borrador) */
+function ctlHTML(f,x,v,mode,aid){
+ const m=meta(f,x),k=esc(x.k),id='fm-ff-'+k,pk=val=>`data-act="fm_pk" data-id="${k}|${esc(String(val))}"`;
+ if(x.t==='scale'){
+  const span=x.max-x.min;
+  if(m.sw){return `<div class="fm-sw">${m.sw.map((c,i)=>{const val=x.min+i;return `<button type="button" class="${v==val?'on':''}" style="background:${c}" ${pk(val)} aria-label="${val}"><b>${val}</b></button>`}).join('')}</div><div class="fm-cap">${v!=null?`<b>${esc(v)}</b> · ${esc(anLabel(m,x,+v))}`:'1 = muy clara · 8 = muy oscura'}</div>`}
+  if(span>10){const val=v!=null?+v:Math.round((x.min+x.max)/2);const z=(m.zones||[]).find(z=>val>=z[0]&&val<=z[1]);
+   return `<div class="fm-sl"><div class="fm-slh"><span class="v" id="${id}-o">${val}</span><span id="${id}-z" class="mut">${z?esc(z[2]):''}</span></div><input type="range" data-fk="${k}" data-z='${esc(JSON.stringify(m.zones||[]))}' id="${id}" min="${x.min}" max="${x.max}" step="1" value="${val}">
+   ${m.zones?`<div class="fm-zones">${m.zones.map(z=>`<i style="flex:${z[1]-z[0]+1};background:${z[3]==='lo'?'var(--r)':z[3]==='hi'?'var(--l)':'#f5b324'}"></i>`).join('')}</div><small>${m.zones.map(z=>`<span>${z[0]}–${z[1]} ${esc(z[2])}</span>`).join('')}</small>`:`<small><span>${x.min}</span><span>${x.max}</span></small>`}
+   ${mode==='chat'?`<button type="button" class="btn pri" data-act="fm_usenum" data-id="${k}" id="${id}-use">Registrar ${val}</button>`:''}</div>`}
+  const vals=[];for(let i=x.min;i<=x.max;i++)vals.push(i);
+  return `<div class="fm-scale" style="--n:${vals.length}">${vals.map(i=>{const lab=anLabel(m,x,i),show=Array.isArray(m.an)||!m.an||[x.min,x.max,Math.round((x.min+x.max)/2)].includes(i)||lab!==anLabel(m,x,i-1);return `<button type="button" class="${v==i?'on':''}" style="--c:${hue(m,x,i)}" ${pk(i)}><b>${i}</b>${lab&&vals.length<=6?`<small>${esc(lab)}</small>`:''}</button>`}).join('')}</div>
+  <div class="fm-cap">${v!=null?`<b>${esc(v)}</b>${anLabel(m,x,+v)?' · '+esc(anLabel(m,x,+v)):''}`:m.an?`${x.min} = ${esc(anLabel(m,x,x.min))} · ${x.max} = ${esc(anLabel(m,x,x.max))}`:'Toca un valor'}</div>`;
+ }
+ if(x.t==='number'){
+  const lv=m.last?lastVal(aid,f,x,m):null,from=m.from&&AX.ui.fm_chat?AX.ui.fm_chat.vals[m.from]:null;
+  let nx=null;if(m.next){const L=(AX.S.subs||[]).filter(s=>s.aid===aid&&s.fid===f.id&&s.v&&s.v[x.k]!=null).map(s=>+s.v[x.k]);nx=L.length?Math.max(...L)+1:1}
+  const lo=m.smin??x.min??0,hi=m.smax??x.max??100,step=m.step||1;
+  const start=v!=null&&v!==''?+v:nx!=null?nx:lv?+lv.v:from!=null?+from:Math.round(((lo+hi)/2)/step)*step;
+  const u=x.unit?esc(x.unit):'';
+  return `<div class="fm-num"><div class="fm-numh"><button type="button" class="iconbtn" data-act="fm_nstep" data-id="${k}|-${step}" aria-label="Menos">−</button><input type="number" inputmode="decimal" id="${id}" data-fk="${k}" value="${start}" min="${x.min??''}" max="${x.max??''}" step="${step}"><span class="u">${u}</span><button type="button" class="iconbtn" data-act="fm_nstep" data-id="${k}|${step}" aria-label="Más">+</button></div>
+  <input type="range" data-fk="${k}" id="${id}-r" min="${lo}" max="${hi}" step="${step}" value="${Math.min(hi,Math.max(lo,start))}"><small class="fm-mm"><span>${lo} ${u}</span><span>${hi} ${u}</span></small>
+  ${m.quick?`<div class="fm-chips">${m.quick.map(q=>`<button type="button" class="chip" data-act="fm_nset" data-id="${k}|${q}">${q} ${u}</button>`).join('')}</div>`:''}
+  ${lv?`<div class="note">Último registro: <b>${esc(fmtN(+lv.v))} ${u}</b> el ${esc(AX.fDate(lv.d))}. Ajusta desde ahí.</div>`:''}${nx!=null?`<div class="note">Sugerido: <b>${nx}</b>, la siguiente a la última registrada.</div>`:''}${from!=null&&!lv?`<div class="note">Partimos del valor anterior (${esc(fmtN(+from))} ${u}).</div>`:''}
+  ${m.ref?`<div class="note">${ic('target')} ${esc(m.ref)}</div>`:''}<div class="fm-warn" id="${id}-w"></div>
+  ${mode==='chat'?`<button type="button" class="btn pri" data-act="fm_usenum" data-id="${k}" id="${id}-use">Registrar ${esc(fmtN(start))} ${u}</button>`:''}</div>`;
+ }
+ if(x.t==='select'){
+  if(m.ord||x.o.length>2&&/^Fase \d/.test(x.o[0])){const idx=x.o.indexOf(v);
+   return `<div class="fm-steps" style="--n:${x.o.length}">${x.o.map((o,i)=>`<button type="button" class="${i<=idx?'done':''}${i===idx?' on':''}" ${pk(o)}><i></i><span>${esc(o)}</span></button>`).join('')}</div>
+   <div class="fm-cap">${idx>=0?`<b>${esc(v)}</b>${m.desc&&m.desc[v]?' · '+esc(m.desc[v]):''}`:'Toca el punto que corresponda'}</div>`}
+  return `<div class="fm-opts">${x.o.map(o=>`<button type="button" class="${v===o?'on':''}" ${pk(o)}><b>${esc(o)}</b>${m.desc&&m.desc[o]?`<small>${esc(m.desc[o])}</small>`:''}</button>`).join('')}</div>`;
+ }
+ if(x.t==='date'){
+  const fut=/prox|retorno/.test(x.k),T=today();
+  const q=fut?[['En 7 días',7],['En 14 días',14],['En 21 días',21],['En 1 mes',30]]:[['Hoy',0],['Ayer',-1]];
+  return `<div class="fm-chips">${q.map(([l,d])=>{const dv=AX.addDays(T,d);return `<button type="button" class="chip${v===dv?' on':''}" ${pk(dv)}>${l}<small class="mut"> · ${esc(AX.fDate(dv))}</small></button>`}).join('')}</div>
+  ${mode==='form'?`<input type="date" id="${id}" data-fk="${k}" value="${esc(v||'')}" class="fm-date">`:''}`;
+ }
+ /* texto */
+ const st=AX.ui.fm_chat,pick=(st&&st.pick&&st.pick[x.k])||[];
+ const lv=lastVal(aid,f,x,{});
+ const on=s=>mode==='form'?String(v||'').includes(s):pick.includes(s);
+ return `${m.sug?`<div class="fm-chips">${m.sug.map((s,i)=>`<button type="button" class="chip${on(s)?' on':''}" data-act="fm_tg" data-id="${k}|${i}">${on(s)?ic('check')+' ':''}${esc(s)}</button>`).join('')}</div>`:''}
+ ${lv&&lv.d!==today()?`<button type="button" class="chip fm-last" data-act="fm_last" data-id="${k}">${ic('clock')} Repetir lo del ${esc(AX.fDate(lv.d))}: «${esc(String(lv.v).slice(0,60))}${String(lv.v).length>60?'…':''}»</button>`:''}
+ ${mode==='form'?(x.t==='textarea'?`<textarea id="${id}" data-fk="${k}" rows="3" placeholder="Escribe, dicta o toca las sugerencias">${esc(v||'')}</textarea>`:`<input id="${id}" data-fk="${k}" value="${esc(v||'')}" placeholder="Escribe o toca una sugerencia">`)
+ :pick.length?`<div class="acts"><button type="button" class="btn pri" data-act="fm_usesel" data-id="${k}">${ic('check')} Usar ${pick.length} seleccionada(s)</button></div>`:''}`;
+}
+const CTL_CSS=`
+.fm-ctl{display:grid;gap:8px;padding:12px;border:1px solid rgba(255,107,26,.35);border-radius:16px;background:linear-gradient(180deg,rgba(255,107,26,.08),transparent 70%),var(--s1)}
+.fm-ctl .fm-how{font-size:12.5px;color:var(--mut)}
+.fm-scale{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
+.fm-scale button{display:grid;gap:2px;justify-items:center;padding:10px 2px 8px;border-radius:12px;border:1px solid var(--line);border-bottom:4px solid var(--c);background:var(--s2);color:var(--ink);cursor:pointer;min-height:48px;transition:transform .12s}
+.fm-scale button b{font-family:var(--fd);font-size:24px;font-weight:400;line-height:1}
+.fm-scale button small{font-size:10.5px;color:var(--mut);line-height:1.15;text-align:center}
+.fm-scale button:hover{transform:translateY(-2px)}
+.fm-scale button.on{background:var(--c);color:#111;border-color:var(--c);transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.fm-scale button.on small{color:#111}
+.fm-cap{font-size:13.5px;color:var(--mut)}.fm-cap b{color:var(--ink)}
+.fm-sw{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.fm-sw button{height:52px;border-radius:12px;border:2px solid transparent;cursor:pointer;color:#3a2a00;font-weight:800}
+.fm-sw button.on{border-color:var(--o);box-shadow:0 0 0 3px rgba(255,107,26,.4);transform:translateY(-2px)}
+.fm-zones{display:flex;gap:3px;height:6px}.fm-zones i{border-radius:4px;opacity:.85}
+.fm-steps{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));position:relative;padding-top:4px}
+.fm-steps:before{content:"";position:absolute;left:calc(50%/var(--n));right:calc(50%/var(--n));top:17px;height:4px;background:var(--line);border-radius:4px}
+.fm-steps button{position:relative;display:grid;justify-items:center;gap:6px;background:none;border:0;color:var(--mut);cursor:pointer;padding:0 2px;font-size:12.5px;font-weight:600;text-align:center}
+.fm-steps button i{width:26px;height:26px;border-radius:50%;background:var(--s2);border:3px solid var(--line);z-index:1;transition:.15s}
+.fm-steps button.done i{background:var(--o);border-color:var(--o)}
+.fm-steps button.done:not(.on) i{opacity:.55}
+.fm-steps button.on{color:var(--ink)}.fm-steps button.on i{transform:scale(1.25);box-shadow:0 0 0 5px rgba(255,107,26,.25)}
+.fm-steps button.done:after{content:"";position:absolute;top:13px;right:50%;width:100%;height:4px;background:var(--o);opacity:.55}
+.fm-steps button:first-child:after{display:none}
+.fm-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px}
+.fm-opts button{display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--s2);color:var(--ink);cursor:pointer;min-height:46px}
+.fm-opts button small{color:var(--mut);font-size:11.5px;line-height:1.2}
+.fm-opts button.on{border-color:var(--o);background:rgba(255,107,26,.16);box-shadow:inset 0 0 0 1px var(--o)}
+.fm-num{display:grid;gap:8px}
+.fm-numh{display:grid;grid-template-columns:44px minmax(0,1fr) auto 44px;gap:8px;align-items:center}
+.fm-numh input{font-family:var(--fd);font-size:34px;text-align:center;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:4px 6px;width:100%}
+.fm-numh .u{color:var(--mut);font-weight:700}
+.fm-numh .iconbtn{font-size:22px;height:44px;width:44px}
+.fm-num input[type=range]{width:100%;accent-color:var(--o);height:30px}
+.fm-mm{display:flex;justify-content:space-between;color:var(--mut);font-size:11.5px;margin-top:-6px}
+.fm-warn{font-size:12.5px;color:#f5b324}.fm-warn:empty{display:none}
+.fm-chips{display:flex;flex-wrap:wrap;gap:6px}
+.fm-chips .chip{min-height:38px}
+.fm-last{border-style:dashed}
+.fm-date{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px}
+.fm-fl{display:grid;gap:8px;padding:12px 0;border-bottom:1px dashed var(--line)}
+.fm-fl>b{font-size:14px}
+.fm-fl textarea,.fm-fl>input:not([type=range]){width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}.fm-fl .fm-how{font-size:12px;color:var(--mut)}
+@media(max-width:520px){.fm-scale button small{display:none}.fm-steps button span{font-size:11px}}
+`;
+(function(){const s=document.createElement('style');s.textContent=CTL_CSS;document.head.appendChild(s)})();
 
 /* ---------------- Asistente IA conversacional ---------------- */
 const MONTHS=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -403,21 +650,30 @@ const inputFields=f=>f.fields.filter(x=>x.t!=='calc');
 function chatHTML(){
  const st=AX.ui.fm_chat,f=fmt(st.fid),a=AX.ath(st.aid)||{name:st.aid};
  const tot=inputFields(f).length,done=inputFields(f).filter(x=>st.vals[x.k]!=null).length;
+ const cx=st.cur&&!st.summary?f.fields.find(y=>y.k===st.cur):null,qq=cx?question(f,cx,st.aid):null;
  const body=st.mode==='form'?formModeHTML(f,st):`<div class="chat fm-chat" id="fm-chat">${st.msgs.map(m=>`<div class="msg ${m.who}">${m.html}</div>`).join('')}</div>
+ ${cx?`<div class="fm-ctl"><div class="fm-how">${esc(qq.how)}</div>${ctlHTML(f,cx,null,'chat',st.aid)}</div>`:''}
  ${st.summary?'':`<div class="chatbar"><button class="iconbtn" data-act="fm_mic" title="Dictar (simulado)" aria-label="Dictar">${st.listening?'<span class="fm-wave"><i></i><i></i><i></i><i></i><i></i></span>':ic('mic')}</button><input id="fm-in" placeholder="${st.listening?'Escuchando…':'Escribe o dicta la respuesta'}" autocomplete="off"><button class="btn pri" data-act="fm_send">${ic('send')}</button></div>
  <div class="acts"><button class="btn sm ghost" data-act="fm_skip">Saltar campo</button><button class="btn sm ghost" data-act="fm_fixlist">Corregir</button><button class="btn sm ghost" data-act="fm_mode">Modo formulario</button></div>`}`;
  return `<div style="display:grid;gap:10px"><div class="fm-ih"><span class="who" style="display:flex;gap:10px;align-items:center">${AX.av(a.id||st.aid,a.name)}<span><b>${esc(a.name)}</b><br><small class="mut">${esc(f.name)} · ${esc(f.area)} · versión ${f.ver||1}</small></span></span>${AX.badge('Asistente IA','pri')}</div>
  <div class="fm-prog"><span class="num">${done}/${tot}</span><div class="track xp"><i style="width:${tot?done/tot*100:0}%"></i></div><span>campos</span></div>${body}</div>`;
 }
-function paint(){const box=$('#fm-box');if(!box)return;box.innerHTML=chatHTML();const c=$('#fm-chat');if(c)c.scrollTop=c.scrollHeight;const i=$('#fm-in');if(i){i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();AX.A.fm_send()}});if(!AX.ui.fm_chat.listening)i.focus({preventScroll:true})}}
+function paint(){const box=$('#fm-box');if(!box)return;const prevIn=$('#fm-in')?$('#fm-in').value:'';const sc=box.parentElement;const top=sc?sc.scrollTop:0;
+ box.innerHTML=chatHTML();if(sc)sc.scrollTop=top;const c=$('#fm-chat');if(c)c.scrollTop=c.scrollHeight;const i=$('#fm-in');
+ if(i){i.value=prevIn;i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();AX.A.fm_send()}})}
+ box.oninput=e=>ctlSync(e.target);box.onchange=e=>ctlSync(e.target);}
+function ctlSync(el){const k=el&&el.dataset&&el.dataset.fk;if(!k)return;const st=AX.ui.fm_chat;if(!st)return;const f=fmt(st.fid),x=f.fields.find(y=>y.k===k);if(!x)return;
+ const id='fm-ff-'+k,n=document.getElementById(id),r=document.getElementById(id+'-r'),v=el.value;
+ if(x.t==='number'){if(el===r&&n)n.value=v;if(el===n&&r&&v!=='')r.value=v;const val=num(v);const w=document.getElementById(id+'-w');if(w)w.textContent=isNaN(val)?'':(x.min!=null&&val<x.min)||(x.max!=null&&val>x.max)?'Fuera del rango permitido ('+x.min+'–'+x.max+' '+(x.unit||'')+')':'';
+  const u=document.getElementById(id+'-use');if(u)u.textContent='Registrar '+(isNaN(val)?'':fmtN(val))+' '+(x.unit||'')}
+ if(x.t==='scale'){const o=document.getElementById(id+'-o');if(o)o.textContent=v;const zs=JSON.parse(el.dataset.z||'[]'),z=zs.find(z=>+v>=z[0]&&+v<=z[1]),zz=document.getElementById(id+'-z');if(zz)zz.textContent=z?z[2]:'';const u=document.getElementById(id+'-use');if(u)u.textContent='Registrar '+v}
+ if(st.mode==='form'){st.draft=st.draft||{};st.draft[k]=(x.t==='number'||x.t==='scale')?(v===''?null:num(v)):v}}
 const say=(who,html)=>AX.ui.fm_chat.msgs.push({who,html});
 function nextField(){const st=AX.ui.fm_chat,f=fmt(st.fid);return inputFields(f).find(x=>st.vals[x.k]==null&&!st.skipped.includes(x.k))}
 function askText(x){
- let h=(x.s?ic('lock')+' ':'')+'<b>'+esc(x.l)+'</b>';
- if(x.t==='number')h+=x.unit?' (en '+esc(x.unit)+')':'';
- if(x.t==='scale')h+=' (de '+x.min+' a '+x.max+')';
- if(x.t==='select')h+='<br><small>Opciones: '+x.o.map(esc).join(' · ')+'</small>';
- if(x.t==='date')h+=' (por ejemplo “20 de diciembre” o “en 14 días”)';
+ const st=AX.ui.fm_chat,f=fmt(st.fid),qq=question(f,x,st.aid);
+ let h=(x.s?ic('lock')+' ':'')+'<b>'+esc(qq.q)+'</b>';
+ if(x.t==='number'&&x.unit)h+=' <small class="mut">('+esc(x.unit)+')</small>';
  if(x.s)h+='<br><small class="mut">Dato sensible: no lo verá el entrenador.</small>';
  if(x.opt)h+='<br><small class="mut">Opcional: puedes saltarlo.</small>';
  return h;
@@ -455,6 +711,10 @@ function processText(raw){
  const cur=f.fields.find(x=>x.k===st.cur);
  if(cur&&got[cur.k]===undefined&&st.vals[cur.k]==null){const v=direct(cur,raw,T,Object.keys(got).length>0);if(v!=null)got[cur.k]=v}
  Object.keys(got).forEach(k=>{const x=f.fields.find(y=>y.k===k);const v=got[k];if((x.t==='number'||x.t==='scale')&&((x.min!=null&&v<x.min)||(x.max!=null&&v>x.max))){bad.push(`<b>${esc(x.l)}</b>: ${esc(fmtN(v))}${x.unit?' '+esc(x.unit):''} está fuera de rango (${x.min}–${x.max}). ¿Lo revisas?`);delete got[k]}});
+report(got,bad,cur);
+}
+function report(got,bad,cur){
+ const st=AX.ui.fm_chat,f=fmt(st.fid);
  Object.assign(st.vals,got);
  const before={};f.fields.filter(x=>x.t==='calc').forEach(x=>before[x.k]=st.vals[x.k]);
  computeCalcs(f,st.vals,st.aid,AX.S,null);
@@ -482,19 +742,32 @@ AX.A.fm_mic=()=>{
 AX.A.fm_skip=()=>{const st=AX.ui.fm_chat;if(!st)return;const f=fmt(st.fid),x=f.fields.find(y=>y.k===st.cur);if(!x)return;if(!x.opt){say('ai','<b>'+esc(x.l)+'</b> es obligatorio en este formato; no puedo saltarlo.');paint();return}st.skipped.push(x.k);say('ai','Dejo <b>'+esc(x.l)+'</b> en blanco.');askNext();paint()};
 AX.A.fm_fixlist=()=>{const st=AX.ui.fm_chat;if(!st)return;const f=fmt(st.fid);const filled=inputFields(f).filter(x=>st.vals[x.k]!=null);if(!filled.length){say('ai','Aún no hay campos para corregir.');paint();return}say('ai','¿Qué campo corrijo?<div class="fm-fixes">'+filled.map(x=>`<button class="chip" data-act="fm_fix" data-id="${esc(x.k)}">${esc(x.l)}</button>`).join('')+'</div>');paint()};
 AX.A.fm_fix=k=>{const st=AX.ui.fm_chat;if(!st)return;const f=fmt(st.fid),x=f.fields.find(y=>y.k===k);if(!x)return;st.vals[k]=null;st.summary=false;st.skipped=st.skipped.filter(s=>s!==k);computeCalcs(f,st.vals,st.aid,AX.S,null);st.cur=k;say('ai','Corrijamos: '+askText(x));paint()};
-AX.A.fm_mode=()=>{const st=AX.ui.fm_chat;if(!st)return;st.mode=st.mode==='form'?'chat':'form';paint()};
+AX.A.fm_mode=()=>{const st=AX.ui.fm_chat;if(!st)return;st.mode=st.mode==='form'?'chat':'form';st.draft=st.mode==='form'?Object.assign({},st.vals):null;paint()};
 function formModeHTML(f,st){
- return `<form id="fm-form" style="display:grid;gap:10px">${inputFields(f).map(x=>{const v=st.vals[x.k]??'',id='fm-ff-'+x.k,lab=`${x.s?ic('lock')+' ':''}${esc(x.l)}${x.unit?' ('+esc(x.unit)+')':''}${x.opt?' <span class="mut">opcional</span>':''}`;
-  if(x.t==='select')return `<label class="f">${lab}<select id="${id}"><option value="">Elegir…</option>${x.o.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
-  if(x.t==='textarea')return `<label class="f">${lab}<textarea id="${id}">${esc(v)}</textarea></label>`;
-  const ty=x.t==='date'?'date':(x.t==='number'||x.t==='scale')?'number':'text';
-  return `<label class="f">${lab}<input id="${id}" type="${ty}" value="${esc(v)}"${x.min!=null?` min="${x.min}"`:''}${x.max!=null?` max="${x.max}"`:''}${ty==='number'?' step="any"':''}></label>`}).join('')}
- <p class="err" id="fm-ferr" style="color:var(--r)"></p><div class="acts"><button type="button" class="btn" data-act="fm_mode">Volver al chat</button><button type="button" class="btn pri" data-act="fm_formok">Revisar</button></div></form>`;
+ st.draft=st.draft||Object.assign({},st.vals);
+ return `<div id="fm-form" style="display:grid;gap:0">${inputFields(f).map(x=>{const qq=question(f,x,st.aid);
+  return `<div class="fm-fl"><b>${x.s?ic('lock')+' ':''}${esc(x.l)}${x.unit?' <small class="mut">('+esc(x.unit)+')</small>':''}${x.opt?' <small class="mut">opcional</small>':''}</b><span class="fm-how">${esc(qq.q)} ${esc(qq.how)}</span>${ctlHTML(f,x,st.draft[x.k],'form',st.aid)}</div>`}).join('')}
+ <p class="err" id="fm-ferr" style="color:var(--r)"></p><div class="acts"><button type="button" class="btn" data-act="fm_mode">Volver al chat</button><button type="button" class="btn pri" data-act="fm_formok">Revisar</button></div></div>`;
 }
-AX.A.fm_formok=()=>{const st=AX.ui.fm_chat,f=fmt(st.fid);const v={};let err='';
- inputFields(f).forEach(x=>{const el=document.getElementById('fm-ff-'+x.k);if(!el)return;let val=el.value.trim();if(val===''){if(!x.opt&&!err)err='Completa: '+x.l;v[x.k]=null;return}if(x.t==='number'||x.t==='scale'){val=num(val);if((x.min!=null&&val<x.min)||(x.max!=null&&val>x.max)){if(!err)err=x.l+' fuera de rango ('+x.min+'–'+x.max+')'}}v[x.k]=val});
+AX.A.fm_formok=()=>{const st=AX.ui.fm_chat,f=fmt(st.fid);document.querySelectorAll('#fm-form [data-fk]').forEach(el=>{if(!/-r$/.test(el.id))ctlSync(el)});const d=st.draft||{};const v={};let err='';
+ inputFields(f).forEach(x=>{let val=d[x.k];if(val==null||val===''){if(!x.opt&&!err)err='Falta: '+x.l;v[x.k]=null;return}if(x.t==='number'||x.t==='scale'){val=num(val);if((x.min!=null&&val<x.min)||(x.max!=null&&val>x.max)){if(!err)err=x.l+' fuera de rango ('+x.min+'–'+x.max+')'}}v[x.k]=val});
  if(err){$('#fm-ferr').textContent=err;return}
- Object.assign(st.vals,v);st.mode='chat';st.summary=false;say('me','(Formulario manual completado)');summary();paint()};
+ Object.assign(st.vals,v);st.mode='chat';st.summary=false;st.draft=null;say('me','(Formulario manual completado)');summary();paint()};
+/* acciones de los controles */
+function commit(k,val,label){const st=AX.ui.fm_chat;if(!st)return;const f=fmt(st.fid),x=f.fields.find(y=>y.k===k);if(!x)return;
+ if(st.mode==='form'){st.draft=st.draft||{};st.draft[k]=val;paint();return}
+ if((x.t==='number'||x.t==='scale')&&((x.min!=null&&val<x.min)||(x.max!=null&&val>x.max))){say('ai',`<b>${esc(x.l)}</b>: ${esc(fmtN(val))} está fuera de rango (${x.min}–${x.max}). ¿Lo revisas?`);paint();return}
+ say('me',esc(label!=null?label:String(val)));st.vals[k]=null;report({[k]:val},[],x);if(st.pick)delete st.pick[k];paint()}
+AX.A.fm_pk=id=>{const i=id.indexOf('|'),k=id.slice(0,i),raw=id.slice(i+1);const st=AX.ui.fm_chat;if(!st)return;const f=fmt(st.fid),x=f.fields.find(y=>y.k===k);if(!x)return;
+ let val=raw,label=raw;if(x.t==='scale'){val=+raw;const a=anLabel(meta(f,x),x,val);label=raw+(a?' · '+a:'')}if(x.t==='date')label=AX.fDate(raw);commit(k,val,label)};
+AX.A.fm_usenum=k=>{const st=AX.ui.fm_chat;if(!st)return;const f=fmt(st.fid),x=f.fields.find(y=>y.k===k);const el=document.getElementById('fm-ff-'+k);if(!el||el.value==='')return;const v=num(el.value);if(isNaN(v))return;const a=x.t==='scale'?anLabel(meta(f,x),x,v):'';commit(k,v,fmtN(v)+(x.unit?' '+x.unit:'')+(a?' · '+a:''))};
+AX.A.fm_nstep=id=>{const [k,d]=id.split('|');const el=document.getElementById('fm-ff-'+k);if(!el)return;const st=+d,v=(num(el.value)||0)+st;const dec=String(Math.abs(st)).split('.')[1];el.value=dec?v.toFixed(dec.length):String(v);ctlSync(el)};
+AX.A.fm_nset=id=>{const [k,v]=id.split('|');const el=document.getElementById('fm-ff-'+k);if(!el)return;el.value=v;ctlSync(el);const st=AX.ui.fm_chat;if(st&&st.mode!=='form')AX.A.fm_usenum(k)};
+AX.A.fm_tg=id=>{const [k,i]=id.split('|');const st=AX.ui.fm_chat;if(!st)return;const f=fmt(st.fid),x=f.fields.find(y=>y.k===k),sug=meta(f,x).sug||[],s=sug[+i];if(!s)return;
+ if(st.mode==='form'){st.draft=st.draft||{};const el=document.getElementById('fm-ff-'+k);let t=el?el.value:(st.draft[k]||'');const parts=t.split(/;\s*/).map(z=>z.trim()).filter(Boolean);const j=parts.indexOf(s);if(j>=0)parts.splice(j,1);else parts.push(s);st.draft[k]=parts.join('; ');paint();return}
+ st.pick=st.pick||{};const L=st.pick[k]||(st.pick[k]=[]);const j=L.indexOf(s);if(j>=0)L.splice(j,1);else L.push(s);paint()};
+AX.A.fm_usesel=k=>{const st=AX.ui.fm_chat;if(!st||!st.pick||!st.pick[k])return;const i=$('#fm-in'),extra=i&&i.value.trim();const t=st.pick[k].concat(extra?[extra]:[]).join('; ');if(i)i.value='';commit(k,t,t)};
+AX.A.fm_last=k=>{const st=AX.ui.fm_chat;if(!st)return;const f=fmt(st.fid),x=f.fields.find(y=>y.k===k),lv=lastVal(st.aid,f,x,{});if(!lv)return;commit(k,lv.v,String(lv.v))};
 AX.A.fm_save=()=>{
  const st=AX.ui.fm_chat;if(!st)return;const f=fmt(st.fid),u=AX.user&&AX.user()||{name:'—'};
  const sub={id:AX.uid('SB'),aid:st.aid,fid:st.fid,ver:f.ver||1,d:(st.vals.fecha)||today(),t:AX.now(),by:u.name,byEmail:u.email,src:st.msgs.some(m=>m.html==='(Formulario manual completado)')?'manual':'ia',v:Object.assign({},st.vals)};
@@ -566,7 +839,7 @@ function fmtTab(){
   <small class="mut">${AX.badge('Sensible','bad')} oculto a roles sin acceso · ${AX.badge('Resumen','lime')} visible para el entrenador</small></div>`).join('')}</div>`;
 }
 function rowHTML(x){x=x||{l:'',t:'text'};const opt=x.t==='select'?(x.o||[]).join(', '):(x.t==='scale'||x.t==='number')&&x.min!=null?x.min+'-'+x.max:'';
- return `<div class="fm-r" data-k="${esc(x.k||'')}"><input class="fm-rl" data-f="l" placeholder="Nombre del campo" value="${esc(x.l)}"><select data-f="t">${TYPES.map(([v,l])=>`<option value="${v}"${v===x.t?' selected':''}>${l}</option>`).join('')}${x.t==='calc'?'<option value="calc" selected>Calculado</option>':''}</select><input data-f="u" placeholder="Unidad" value="${esc(x.unit||'')}"><input class="fm-ro" data-f="o" placeholder="Opciones (A, B, C) o rango 1-5" value="${esc(opt)}"><label><input type="checkbox" data-f="s"${x.s?' checked':''}> Sensible</label><label><input type="checkbox" data-f="rc"${x.rc?' checked':''}> Resumen</label><button type="button" class="btn sm ghost" data-act="fm_delrow" aria-label="Quitar campo">${ic('x')}</button></div>`}
+ return `<div class="fm-r" data-k="${esc(x.k||'')}"><input class="fm-rl" data-f="l" placeholder="Nombre del campo" value="${esc(x.l)}"><select data-f="t">${TYPES.map(([v,l])=>`<option value="${v}"${v===x.t?' selected':''}>${l}</option>`).join('')}${x.t==='calc'?'<option value="calc" selected>Calculado</option>':''}</select><input data-f="u" placeholder="Unidad" value="${esc(x.unit||'')}"><input class="fm-ro" data-f="o" placeholder="Opciones (A, B, C) o rango 1-5" value="${esc(opt)}"><input class="fm-ro" data-f="h" placeholder="Ayudas para la IA: sugerencias o etiquetas de la escala, separadas por ;" value="${esc((x.t==='scale'?(x.an||[]):(x.sug||[])).join('; '))}"><label><input type="checkbox" data-f="ord"${x.ord?' checked':''}> En orden</label><label><input type="checkbox" data-f="s"${x.s?' checked':''}> Sensible</label><label><input type="checkbox" data-f="rc"${x.rc?' checked':''}> Resumen</label><button type="button" class="btn sm ghost" data-act="fm_delrow" aria-label="Quitar campo">${ic('x')}</button></div>`}
 function collectRows(box,old){
  const used=new Set();return [...box.querySelectorAll('.fm-r')].map(r=>{const g=k=>r.querySelector(`[data-f="${k}"]`);const l=g('l').value.trim();if(!l)return null;const t=g('t').value;const oldF=old&&old.fields.find(x=>x.k===r.dataset.k);
   let k=r.dataset.k||N(l).replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,24)||'campo';while(used.has(k))k+='_2';used.add(k);
@@ -576,6 +849,8 @@ function collectRows(box,old){
   if((t==='scale'||t==='number')&&/^\d+(\.\d+)?\s*-\s*\d+(\.\d+)?$/.test(o)){const [a,b]=o.split('-').map(Number);x.min=a;x.max=b}
   if(t==='scale'&&x.min==null){x.min=1;x.max=5}
   if(t!=='calc')delete x.calc;
+  const h=(g('h')?g('h').value:'').split(';').map(z=>z.trim()).filter(Boolean);delete x.an;delete x.sug;if(h.length){if(t==='scale')x.an=h;else x.sug=h}
+  if(g('ord')&&g('ord').checked)x.ord=1;else delete x.ord;
   if(!x.kw||!oldF)x.kw=undefined;
   return x}).filter(Boolean)}
 AX.A.fm_edit=id=>{
