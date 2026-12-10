@@ -622,7 +622,7 @@ function render(top){AX.brandApply&&AX.brandApply();
  const mob=mobKeys.map(k=>{const n=nav.find(x=>x.view===k);return `<button data-act="go" data-id="${k}" class="${k===cur?'on':''}">${ic(n.icon)}${esc(MOBL[k]||n.label.split(' ')[0])}</button>`}).join('')+(nav.length>mobKeys.length?`<button data-act="more" class="${mobKeys.includes(cur)?'':'on'}">${ic('grid')}Más</button>`:'');
  const tenant=role==='org'||role==='ref'||role==='scorer'?'Colegio de Jueces del Valle':role==='partner'?'Andina Sport Consulting':(S.club&&S.club.name||'Club Halcones Básquet');
  $('#app').innerHTML=`<header class="top"><div class="logo"><i></i>ATHLOS</div>${AX.brandImg&&!/Jueces|partner/i.test(tenant+role)?AX.brandImg():''}<div class="tenant"><b>${esc(tenant)}</b>${esc(ROLES[role])} · ${esc(S.club&&S.club.city||CC().city)}</div><span class="sp"></span>
- <button class="btn sm bell iconbtn" data-act="alerts" aria-label="Alertas">${ic('bell')}${myAlerts.length?`<em>${myAlerts.length}</em>`:''}</button>
+ ${AX.helpBtn?AX.helpBtn():''}<button class="btn sm bell iconbtn" data-act="alerts" aria-label="Alertas">${ic('bell')}${myAlerts.length?`<em>${myAlerts.length}</em>`:''}</button>
  <div class="me">${av(U.email,U.name)}<span><b>${esc(U.name)}</b><br><small class="mut">${esc(U.title)}</small></span></div><button class="btn sm iconbtn" data-act="logout" aria-label="Salir">${ic('logout')}</button></header>
  ${isSuper()?`<div class="supbar">${ic('shield')} Modo superadministrador de pruebas: ves todos los módulos y experiencias sin cambiar de rol. Cada acceso a datos sensibles queda auditado.</div>`:''}
  <nav class="nav">${side}</nav><main id="main"></main><nav class="bnav">${mob}</nav>`;
@@ -959,4 +959,5 @@ AX.boot=()=>{load();save();loginForm()};
 <script src="groups.js"></script>
 <script src="club.js"></script>
 <script src="brand.js"></script>
+<script src="help.js"></script>
 <script>window.AX&&AX.boot();</script>

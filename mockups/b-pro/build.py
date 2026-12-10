@@ -61,7 +61,7 @@ for c in ['Cali', 'Palmira', 'Tuluá', 'Jamundí', 'Buenaventura', 'Yumbo', 'Bug
 (H / 'tour.js').write_text(t)
 for f in ['forms.js', 'groups.js']:
     (H / f).write_text(names((SRC / f).read_text()).replace('Cali', 'México'))
-for f in ['brand.js', 'club.js']:
+for f in ['brand.js', 'club.js', 'help.js']:
     shutil.copy(SRC / f, H / f)
 for old in ['logo-bpro.svg']:
     (H / old).unlink(missing_ok=True)
