@@ -539,7 +539,7 @@ function ctlHTML(f,x,v,mode,aid){
  :pick.length?`<div class="acts"><button type="button" class="btn pri" data-act="fm_usesel" data-id="${k}">${ic('check')} Usar ${pick.length} seleccionada(s)</button></div>`:''}`;
 }
 const CTL_CSS=`
-.fm-ctl{display:grid;gap:8px;padding:12px;border:1px solid rgba(255,107,26,.35);border-radius:16px;background:linear-gradient(180deg,rgba(255,107,26,.08),transparent 70%),var(--s1)}
+.fm-ctl{display:grid;gap:8px;padding:12px;border:1px solid color-mix(in srgb,var(--o) 35%,transparent);border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--o) 8%,transparent),transparent 70%),var(--s1)}
 .fm-ctl .fm-how{font-size:12.5px;color:var(--mut)}
 .fm-scale{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
 .fm-scale button{display:grid;gap:2px;justify-items:center;padding:10px 2px 8px;border-radius:12px;border:1px solid var(--line);border-bottom:4px solid var(--c);background:var(--s2);color:var(--ink);cursor:pointer;min-height:48px;transition:transform .12s}
@@ -551,7 +551,7 @@ const CTL_CSS=`
 .fm-cap{font-size:13.5px;color:var(--mut)}.fm-cap b{color:var(--ink)}
 .fm-sw{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
 .fm-sw button{height:52px;border-radius:12px;border:2px solid transparent;cursor:pointer;color:#3a2a00;font-weight:800}
-.fm-sw button.on{border-color:var(--o);box-shadow:0 0 0 3px rgba(255,107,26,.4);transform:translateY(-2px)}
+.fm-sw button.on{border-color:var(--o);box-shadow:0 0 0 3px color-mix(in srgb,var(--o) 40%,transparent);transform:translateY(-2px)}
 .fm-zones{display:flex;gap:3px;height:6px}.fm-zones i{border-radius:4px;opacity:.85}
 .fm-steps{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));position:relative;padding-top:4px}
 .fm-steps:before{content:"";position:absolute;left:calc(50%/var(--n));right:calc(50%/var(--n));top:17px;height:4px;background:var(--line);border-radius:4px}
@@ -559,13 +559,13 @@ const CTL_CSS=`
 .fm-steps button i{width:26px;height:26px;border-radius:50%;background:var(--s2);border:3px solid var(--line);z-index:1;transition:.15s}
 .fm-steps button.done i{background:var(--o);border-color:var(--o)}
 .fm-steps button.done:not(.on) i{opacity:.55}
-.fm-steps button.on{color:var(--ink)}.fm-steps button.on i{transform:scale(1.25);box-shadow:0 0 0 5px rgba(255,107,26,.25)}
+.fm-steps button.on{color:var(--ink)}.fm-steps button.on i{transform:scale(1.25);box-shadow:0 0 0 5px color-mix(in srgb,var(--o) 25%,transparent)}
 .fm-steps button.done:after{content:"";position:absolute;top:13px;right:50%;width:100%;height:4px;background:var(--o);opacity:.55}
 .fm-steps button:first-child:after{display:none}
 .fm-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px}
 .fm-opts button{display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--s2);color:var(--ink);cursor:pointer;min-height:46px}
 .fm-opts button small{color:var(--mut);font-size:11.5px;line-height:1.2}
-.fm-opts button.on{border-color:var(--o);background:rgba(255,107,26,.16);box-shadow:inset 0 0 0 1px var(--o)}
+.fm-opts button.on{border-color:var(--o);background:color-mix(in srgb,var(--o) 16%,transparent);box-shadow:inset 0 0 0 1px var(--o)}
 .fm-num{display:grid;gap:8px}
 .fm-numh{display:grid;grid-template-columns:44px minmax(0,1fr) auto 44px;gap:8px;align-items:center}
 .fm-numh input{font-family:var(--fd);font-size:34px;text-align:center;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:4px 6px;width:100%}

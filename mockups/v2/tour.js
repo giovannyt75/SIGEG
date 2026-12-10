@@ -40,7 +40,7 @@ if(!document.getElementById('tr-style')){const st=document.createElement('style'
 .tr-round{display:grid;gap:12px;align-content:space-around}
 .tr-round h3{font-family:var(--fd);font-size:22px;letter-spacing:.03em;margin:0}
 .tr-slot{border:1px dashed var(--line);border-radius:12px;padding:12px;color:var(--mut);font-size:13px}
-.tr-champ{background:var(--grad);color:#fff;border-radius:16px;padding:18px;display:grid;gap:6px;justify-items:start}
+.tr-champ{background:var(--grad);color:var(--on);border-radius:16px;padding:18px;display:grid;gap:6px;justify-items:start}
 .tr-champ .big{color:#fff}
 .tr-draw{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .tr-grp{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--s1);display:grid;gap:6px;align-content:start;min-height:150px}
@@ -71,7 +71,7 @@ if(!document.getElementById('tr-style')){const st=document.createElement('style'
 .tr-aw .who{font-family:var(--fd);font-size:28px;line-height:1;letter-spacing:.02em}
 .tr-pod{display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:end;gap:10px;text-align:center}
 .tr-pod div{border-radius:14px 14px 4px 4px;padding:14px 8px;display:grid;gap:4px}
-.tr-pod .p1{background:var(--grad);color:#fff;min-height:170px}
+.tr-pod .p1{background:var(--grad);color:var(--on);min-height:170px}
 .tr-pod .p2{background:var(--s2);min-height:130px}
 .tr-pod .p3{background:var(--s1);min-height:105px;border:1px solid var(--line)}
 .tr-pod b{font-family:var(--fd);font-size:22px;line-height:1.05}
