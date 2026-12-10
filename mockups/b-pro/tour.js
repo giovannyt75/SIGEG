@@ -210,7 +210,7 @@ X.seedHooks=X.seedHooks||[];
 X.seedHooks.push(St=>{
   if(St.tours)return;
   const rng=rngF(20261206),T=today();St.tteams=St.tteams||{};St.mesa=St.mesa||[];St.tours=[];
-  const u14=(St.athletes||[]).filter(a=>{try{return X.catOf(a.birth)==='U14'}catch(e){return false}});
+  const u14=(St.athletes||[]).filter(a=>{try{return X.catOf(a)==='U14'}catch(e){return false}});
   const t1T=[['B-PRO U14','Arena B-PRO',1,u14],['Toros','Toros',1],['Panteras','Panteras'],['Cóndores','Cóndores'],['Linces','Linces'],['Delfines','Delfines'],['Águilas','Águilas'],['Titanes','Titanes']].map(x=>mkTeam(St,rng,x[0],x[1],x[2],11,x[3]));
   const t1={id:'T1',name:'Copa B-PRO U14',cat:'U14',fmt:'gc',ngroups:2,third:true,start:addDays(T,-14),venue:'Arena B-PRO · Sede Norte',courts:['Cancha 1','Cancha 2'],owner:'club',status:'grupos',teams:t1T,
     groups:[{n:'A',teams:[t1T[0],t1T[2],t1T[4],t1T[6]]},{n:'B',teams:[t1T[1],t1T[3],t1T[5],t1T[7]]}],lot:{},matches:[],awards:{campeon:1,sub:1,tercero:1,mvp:1,anotador:1,defensor:1,fairplay:1},prize:'Trofeo, medallas y balón oficial firmado para el MVP',pub:true};

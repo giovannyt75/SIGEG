@@ -20,7 +20,7 @@ const XP=15;
 /* ---------- semilla ---------- */
 AX.seedHooks.push(S=>{
  if(S.gacts)return;
- const T=AX.today(),u14=(S.athletes||[]).filter(a=>AX.catOf(a.birth)==='U14'),n3=(S.athletes||[]).filter(a=>a.level==='N3');
+ const T=AX.today(),u14=(S.athletes||[]).filter(a=>AX.catOf(a)==='U14'),n3=(S.athletes||[]).filter(a=>a.level==='N3');
  const att=(L,abs)=>Object.fromEntries(L.map((a,i)=>[a.id,i===abs?'A':i===abs+1?'E':'P']));
  const fn=a=>a?a.name.split(' ')[0]:'';
  S.gacts=[
@@ -51,7 +51,7 @@ const canCreate=()=>AX.isSuper()||!!myArea();
 /* ¿Puede ver la parte reservada (observación general y notas individuales)? Solo el profesional del área (o superadmin). */
 const canPriv=(g,r)=>{r=r||AX.role();return r==='super'||ROLE_AREA[r]===g.area||(r==='pf'&&g.area==='Fisioterapia')};
 const grpLabel=k=>!k?'—':k.startsWith('cat:')?'Categoría '+k.slice(4):k.startsWith('lvl:')?'Nivel '+k.slice(4):'Selección manual';
-const membersOf=k=>{const L=AX.visibleAthletes?AX.visibleAthletes():S().athletes;if(!k)return [];if(k.startsWith('cat:'))return L.filter(a=>AX.catOf(a.birth)===k.slice(4));if(k.startsWith('lvl:'))return L.filter(a=>a.level===k.slice(4));return []};
+const membersOf=k=>{const L=AX.visibleAthletes?AX.visibleAthletes():S().athletes;if(!k)return [];if(k.startsWith('cat:'))return L.filter(a=>AX.catOf(a)===k.slice(4));if(k.startsWith('lvl:'))return L.filter(a=>a.level===k.slice(4));return []};
 const pres=g=>Object.values(g.att||{}).filter(x=>x==='P').length;
 const hasCons=(a,area)=>{const k=CONS[area];if(!k)return true;const c=a.consents||a.cons||{};return !!c[k]};
 
